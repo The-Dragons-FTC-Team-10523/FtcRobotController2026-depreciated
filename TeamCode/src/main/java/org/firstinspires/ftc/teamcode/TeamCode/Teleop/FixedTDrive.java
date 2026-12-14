@@ -61,13 +61,13 @@ public class FixedTDrive extends LinearOpMode {
     // Separate Distance Regulation Tables (Inches & RPM) for Pollen and Nectar
     static final double DEFAULT_MANUAL_POLLEN_RPM = 4500.0;
     static final double[] POLLEN_DIST_TABLE = {20, 40, 60, 80, 100, 120};              // inches
-    static final double[] POLLEN_RPM_TABLE  = {4250, 4250, 4250, 4250, 4250, 4250};    // replace with measured values
+    static final double[] POLLEN_RPM_TABLE  = {4500, 4500, 4500, 4500, 4500, 4500};    // replace with measured values
 
-    static final double DEFAULT_MANUAL_NECTAR_RPM = 4500.0;
+    static final double DEFAULT_MANUAL_NECTAR_RPM = 4250.0;
     static final double[] NECTAR_DIST_TABLE = {20, 40, 60, 80, 100, 120};              // inches
-    static final double[] NECTAR_RPM_TABLE  = {4000, 4000, 4000, 4000, 4000, 4000};    // replace with measured values
+    static final double[] NECTAR_RPM_TABLE  = {4250, 4250, 4250, 4250, 4250, 4250};    // replace with measured values
 
-    // Fallback distance (inches) used in auto-distance mode
+    // Fallback distance (inches) used in auto-distance moboolde
     static final double DEFAULT_AUTO_DISTANCE_IN = 60.0;
 
     private double rpmOffset = 0.0;
@@ -117,15 +117,15 @@ public class FixedTDrive extends LinearOpMode {
             double x = gamepad1.left_stick_x;
             double rx = gamepad1.right_stick_x;
 
-            double heading = robotClass.getHeading(AngleUnit.RADIANS);
+            double heading = 0.0;
 
-            double rotX = x * Math.cos(heading) - y * Math.sin(heading);
-            double rotY = x * Math.sin(heading) + y * Math.cos(heading);
+            double X = x * Math.cos(heading) - y * Math.sin(heading);
+            double Y = x * Math.sin(heading) + y * Math.cos(heading);
 
-            wheelSpeeds[0] = (rotY + rotX + rx); // FRONT_LEFT
-            wheelSpeeds[1] = (rotY - rotX + rx); // BACK_LEFT
-            wheelSpeeds[2] = (rotY - rotX - rx); // FRONT_RIGHT
-            wheelSpeeds[3] = (rotY + rotX - rx); // BACK_RIGHT
+            wheelSpeeds[0] = (Y + X + rx); // FRONT_LEFT
+            wheelSpeeds[1] = (Y - X + rx); // BACK_LEFT
+            wheelSpeeds[2] = (Y - X - rx); // FRONT_RIGHT
+            wheelSpeeds[3] = (Y + X - rx); // BACK_RIGHT
 
             wheelSpeeds[0] /= 1.0126;
             wheelSpeeds[1] /= 1.0;
@@ -143,12 +143,11 @@ public class FixedTDrive extends LinearOpMode {
             robotClass.backRight.setPower(wheelSpeeds[3] / largest);
 
             // Gamepad 2 Controls: Toggle Auto-Distance Mode using gamepad2.x
-            boolean xPressed = gamepad2.x || gamepad1.x;
+            boolean xPressed = gamepad2.back || gamepad1.back;
             if (xPressed && !prevX) {
                 autoDistanceMode = !autoDistanceMode;
             }
             prevX = xPressed;
-
             // Switch which turret D-pad Left/Right moves using gamepad2.back
             boolean backPressed = gamepad2.back || gamepad1.back;
             if (backPressed && !prevBack) {
@@ -157,21 +156,22 @@ public class FixedTDrive extends LinearOpMode {
             prevBack = backPressed;
 
             // D-pad Up/Down adjusts RPM trim on Gamepad 2 (or Gamepad 1 fallback)
-            boolean dpadUp = gamepad2.dpad_up || gamepad1.dpad_up;
-            boolean dpadDown = gamepad2.dpad_down || gamepad1.dpad_down;
+            boolean dpadUp = gamepad2.dpad_up;
+            boolean dpadDown = gamepad2.dpad_down;
             if (dpadUp && !prevDpadUp) {
                 rpmOffset += RPM_STEP;
             }
             if (dpadDown && !prevDpadDown) {
                 rpmOffset -= RPM_STEP;
             }
+
             prevDpadUp = dpadUp;
             prevDpadDown = dpadDown;
 
             // Gamepad 2 Shooter Motor Controls: Pollen (A / B) and Nectar (Y / B)
-            boolean btnA = gamepad2.a || gamepad1.a;
-            boolean btnY = gamepad2.y || gamepad1.y;
-            boolean btnB = gamepad2.b || gamepad1.b;
+            boolean btnA = gamepad2.left_trigger_pressed || gamepad1.a;
+            boolean btnY = gamepad2.right_trigger_pressed || gamepad1.y;
+            boolean btnB = gamepad2.y || gamepad1.y;
 
             double targetPollenRPM = 0.0;
             if (btnA) {
@@ -192,7 +192,6 @@ public class FixedTDrive extends LinearOpMode {
             } else if (btnB) {
                 targetNectarRPM = MAX_FLYWHEEL_RPM;
             }
-
             // Convert Target RPMs to Motor Velocities (Ticks per Second)
             double targetPollenVelTicksPerSec = (targetPollenRPM / 60.0) * TICKS_PER_REV;
             double targetNectarVelTicksPerSec = (targetNectarRPM / 60.0) * TICKS_PER_REV;
@@ -209,20 +208,24 @@ public class FixedTDrive extends LinearOpMode {
             boolean rightBumper = gamepad2.right_bumper || gamepad1.right_bumper;
             if (intake.intakeMotor != null) {
                 intake.intakeMotor.setPower(leftBumper ? -1.0 : 0.0);
+            } else if(intake.intakeMotor != null) {
+                intake.intakeMotor.setPower(gamepad2.a ? 1.0 : 0.0);
             }
             if (intake.transferMotor != null) {
                 intake.transferMotor.setPower(rightBumper ? 1.0 : 0.0);
+            } else if (intake.transferMotor != null) {
+                intake.transferMotor.setPower(gamepad2.b ? -1.0 : 0.0);
             }
 
-            if (intake.flowerServos != null) {
-                if (gamepad1.left_trigger > 0.1) {
-                    intake.flowerServos.setPosition(gamepad1.left_trigger);
-                } else if (gamepad1.right_trigger > 0.1) {
-                    intake.flowerServos.setPosition(gamepad1.right_trigger);
-                } else {
-                    intake.flowerServos.setPosition(0.0); // Locked position
-                }
-            }
+//            if (intake.flowerServos != null) {
+//                if (gamepad1.left_trigger > 0.1) {
+//                    intake.flowerServos.setPosition(gamepad1.left_trigger);
+//                } else if (gamepad1.right_trigger > 0.1) {
+//                    intake.flowerServos.setPosition(gamepad1.right_trigger);
+//                } else {
+//                    intake.flowerServos.setPosition(0.0); // Locked position
+//                }
+//            }
 
             // Motor Velocity / RPM Calculations for Telemetry
             double currentRpmPollen = turret.flyPollen != null ? (turret.flyPollen.getVelocity() / TICKS_PER_REV) * 60.0 : 0.0;
